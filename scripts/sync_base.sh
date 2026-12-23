@@ -3,10 +3,10 @@
 # base/VERSION holds the baseline_utils commit that base/ matches. nothing is copied when it already matches;
 # otherwise only changed / new files are copied and files gone from baseline_utils are removed.
 # only committed baseline_utils state is synced, so the hash always describes what's in base/.
-# runs from .git/hooks on pull / checkout, or by hand : sh sync_base.sh
+# runs from .git/hooks on pull / checkout, or by hand : sh scripts/sync_base.sh
 # override the source location with BASELINE_UTILS=<path>.
 
-root=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$(dirname "$0")/.." && pwd)
 src=${BASELINE_UTILS:-"$root/../baseline_utils"}
 dst="$root/base"
 version_file="$dst/VERSION"

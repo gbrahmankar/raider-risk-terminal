@@ -1,9 +1,9 @@
 #!/bin/sh
 # gab : installs the git hooks that run sync_base.sh after pull / checkout / pull --rebase.
-# run once per clone : sh setup_hooks.sh
+# run once per clone : sh scripts/setup_hooks.sh
 # hooks log every run to .git/sync_base.log (kept to the last ~1000 lines).
 
-root=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$(dirname "$0")/.." && pwd)
 git_dir=$(git -C "$root" rev-parse --git-dir) || exit 1
 case "$git_dir" in /*|?:*) ;; *) git_dir="$root/$git_dir" ;; esac
 hooks="$git_dir/hooks"
@@ -26,7 +26,7 @@ esac
 
 {
 	echo "[$(stamp)] $name $* : head $(git rev-parse --short HEAD)"
-	sh "$root/sync_base.sh" 2>&1
+	sh "$root/scripts/sync_base.sh" 2>&1
 	echo "[$(stamp)] $name : sync_base exit $?"
 } | tee -a "$log"
 
@@ -59,4 +59,4 @@ if [ -n "$hooks_path" ]; then
 	echo "setup_hooks: note : core.hooksPath is '$hooks_path'; these hooks only run if the hooks there forward to .git/hooks." >&2
 fi
 
-sh "$root/sync_base.sh"
+sh "$root/scripts/sync_base.sh"
