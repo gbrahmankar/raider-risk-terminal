@@ -1,6 +1,6 @@
 /*
-Building a trading risk engine in C/C++ is an awesome project for learning low-latency systems, clean architecture, and financial engineering.
-To get a working, demonstrable engine fast without getting bogged down in complex math or networking early on, start with a single-threaded, deterministic pre-trade risk check engine using mock market data, then scale up to multi-threading and real-time portfolio analytics.
+Building a trading risk terminal in C/C++ is an awesome project for learning low-latency systems, clean architecture, and financial engineering.
+To get a working, demonstrable terminal fast without getting bogged down in complex math or networking early on, start with a single-threaded, deterministic pre-trade risk check terminal using mock market data, then scale up to multi-threading and real-time portfolio analytics.
 Here is a practical, four-phase roadmap to take your project from a basic prototype to a high-performance system.
 
 Project Roadmap Overview
@@ -14,17 +14,17 @@ Phase 2: State & PnL
 Phase 3: Concurrency
     Low-latency multi-threading Lock-free ingestion & risk pipeline Atomics, SPSC/MPMC queues, thread pinning
 Phase 4: Advanced & Ops
-    Market risk & production readiness  VaR engine, replay tool & metrics   SIMD, memory-mapped files, benchmarking
+    Market risk & production readiness  VaR terminal, replay tool & metrics   SIMD, memory-mapped files, benchmarking
 
 
 Phase 1: The Core Pre-Trade Gatekeeper (Weeks 1–2)
 
 
-Goal: Validate incoming orders synchronously before they reach a simulated matching engine.
+Goal: Validate incoming orders synchronously before they reach a simulated matching terminal.
 
 • Define core data structures. Build compact, cache-friendly structs for Order, ExecutionReport, Instrument, and Account. Avoid double for prices and quantities; use 64-bit integers (int64_t) with fixed-point scaling (e.g., multiplying prices by 10⁴) to prevent floating-point rounding bugs.
 • Implement basic fat-finger checks. Build a modular rule pipeline that rejects orders failing basic sanity limits: maximum order size, maximum notional value, price collar bands (e.g., order price cannot deviate more than 5% from the last traded price), and restricted symbol lists.
-• Build a deterministic simulator. Create a simple CLI harness that reads a CSV or binary file of mock orders and market ticks, passes them through your risk engine, and outputs ACCEPT or REJECT with exact reason codes.
+• Build a deterministic simulator. Create a simple CLI harness that reads a CSV or binary file of mock orders and market ticks, passes them through your risk terminal, and outputs ACCEPT or REJECT with exact reason codes.
 • Set up strict testing. Integrate GoogleTest or Catch2 early to verify edge cases like zero quantities, negative prices, and integer overflows.
 
 Phase 2: Position Tracking & Real-Time PnL (Weeks 3–4)
@@ -32,7 +32,7 @@ Phase 2: Position Tracking & Real-Time PnL (Weeks 3–4)
 
 Goal: Maintain live state across orders, fills, and market price updates.
 
-• Track open orders vs. filled positions. Distinguish between settled/filled positions and working (open) orders. Your risk engine must calculate worst-case exposure assuming all open buy orders fill or all open sell orders fill.
+• Track open orders vs. filled positions. Distinguish between settled/filled positions and working (open) orders. Your risk terminal must calculate worst-case exposure assuming all open buy orders fill or all open sell orders fill.
 • Compute live PnL and margin. Track Unrealized PnL (mark-to-market using live tick updates) and Realized PnL (using FIFO or average-cost accounting). Add a simple buying-power check that rejects new orders if available margin drops below zero.
 • Optimize data lookups. Replace standard std::unordered_map with flat, open-addressing hash maps (like absl::flat_hash_map or a custom linear-probing table) keyed by integer InstrumentID and AccountID to avoid pointer chasing and heap allocations on the hot path.
 • Add rate limiting. Implement a token-bucket or sliding-window counter per account to catch runaway algorithms (e.g., max 50 orders per second).
@@ -42,7 +42,7 @@ Phase 3: Low-Latency Concurrency & Networking (Weeks 5–7)
 
 Goal: Decouple market data, order ingestion, and risk checks across threads.
 
-• Introduce lock-free queues. Move away from mutexes on the critical path. Implement or integrate a Single-Producer Single-Consumer (SPSC) ring buffer to pass incoming market data ticks and order requests into your risk engine thread.
+• Introduce lock-free queues. Move away from mutexes on the critical path. Implement or integrate a Single-Producer Single-Consumer (SPSC) ring buffer to pass incoming market data ticks and order requests into your risk terminal thread.
 • Design a single-writer risk thread. Keep all account and position state owned by a single pinned risk thread. Having one thread mutate state eliminates race conditions and lock contention while keeping CPU L1/L2 caches hot.
 • Add binary wire protocols. Build a parser for a realistic binary protocol—such as ITCH for market data and OUCH or FIX (Simple Binary Encoding) for orders—using zero-copy std::span views over raw socket buffers.
 • Implement a kill switch. Add an out-of-band control channel that lets an operator immediately halt trading for a specific symbol, account, or the entire system, automatically generating cancel requests for all working orders.
@@ -68,17 +68,9 @@ To help you tailor the architecture and code structure, let me know:
 */
 
 ////////////////////////////////
-//~ gab : raider-risk-terminal :: pre-trade risk engine
+//~ gab : raider-risk-terminal :: pre-trade risk terminal
 //
-// unity build on top of baseline_utils, vendored into base/ by sync_base.sh.
-//
-// build (from this folder, in an x64 developer prompt):
-//
-//   cl.exe /nologo /Zi /Od /W3 /std:c++17 /Femain.exe main.cpp
-//
-// run:
-//
-//   main.exe
+//  cl.exe /nologo /Zi /Od /W3 /std:c++17 /Femain.exe main.cpp
 
 ////////////////////////////////
 //~ gab : baseline_utils
@@ -252,7 +244,7 @@ struct RiskDecision
 	RejectReason reason;
 };
 
-struct RiskEngine
+struct RaiderRiskTerminal
 {
 	Arena     *arena;
 	HashTable *instrument_from_id;
@@ -330,70 +322,70 @@ internal bool price_passes_collar(Price order_price, InstrumentState *inst)
 }
 
 ////////////////////////////////
-//~ gab : engine
+//~ gab : terminal
 
-internal RiskEngine *risk_engine_alloc(void)
+internal RaiderRiskTerminal *raider_risk_terminal_alloc(void)
 {
 	ArenaParams params = {};
-	params.name = (char *)"risk_engine_arena";
+	params.name = (char *)"raider_risk_terminal_arena";
 	Arena *arena = arena_alloc(&params);
 
-	RiskEngine *engine = push_array(arena, RiskEngine, 1);
-	engine->arena              = arena;
-	engine->instrument_from_id = hash_table_init(arena, 256);
-	engine->account_from_id    = hash_table_init(arena, 256);
-	engine->order_from_id      = hash_table_init(arena, 4096);
+	RaiderRiskTerminal *terminal = push_array(arena, RaiderRiskTerminal, 1);
+	terminal->arena              = arena;
+	terminal->instrument_from_id = hash_table_init(arena, 256);
+	terminal->account_from_id    = hash_table_init(arena, 256);
+	terminal->order_from_id      = hash_table_init(arena, 4096);
 
-	return engine;
+	return terminal;
 }
 
-internal void risk_engine_release(RiskEngine *engine)
+internal void raider_risk_terminal_release(RaiderRiskTerminal *terminal)
 {
-	arena_release(engine->arena);
+	arena_release(terminal->arena);
 }
 
-internal InstrumentState *risk_instrument_from_id(RiskEngine *engine, InstrumentId id)
+internal InstrumentState *risk_instrument_from_id(RaiderRiskTerminal *terminal, InstrumentId id)
 {
-	return (InstrumentState *)hash_table_search_u64_raw(engine->instrument_from_id, (u64)id);
+	return (InstrumentState *)hash_table_search_u64_raw(terminal->instrument_from_id, (u64)id);
 }
 
-internal AccountLimits *risk_account_from_id(RiskEngine *engine, AccountId id)
+internal AccountLimits *risk_account_from_id(RaiderRiskTerminal *terminal, AccountId id)
 {
-	return (AccountLimits *)hash_table_search_u64_raw(engine->account_from_id, (u64)id);
+	return (AccountLimits *)hash_table_search_u64_raw(terminal->account_from_id, (u64)id);
 }
 
-internal TrackedOrder *risk_order_from_id(RiskEngine *engine, OrderId id)
+internal TrackedOrder *risk_order_from_id(RaiderRiskTerminal *terminal, OrderId id)
 {
-	return (TrackedOrder *)hash_table_search_u64_raw(engine->order_from_id, id);
+	return (TrackedOrder *)hash_table_search_u64_raw(terminal->order_from_id, id);
 }
 
-internal void risk_upsert_instrument(RiskEngine *engine, InstrumentState *inst)
+internal void risk_upsert_instrument(RaiderRiskTerminal *terminal, InstrumentState *inst)
 {
-	InstrumentState *slot = risk_instrument_from_id(engine, inst->instrument_id);
+	InstrumentState *slot = risk_instrument_from_id(terminal, inst->instrument_id);
 	if (slot == nullptr)
 	{
-		slot = push_array(engine->arena, InstrumentState, 1);
-		hash_table_push_u64_raw(engine->arena, engine->instrument_from_id, (u64)inst->instrument_id, slot);
+		slot = push_array(terminal->arena, InstrumentState, 1);
+		hash_table_push_u64_raw(terminal->arena, terminal->instrument_from_id, (u64)inst->instrument_id, slot);
 	}
 
 	*slot = *inst;
 }
 
-internal void risk_upsert_account(RiskEngine *engine, AccountLimits *acct)
+internal void risk_upsert_account(RaiderRiskTerminal *terminal, AccountLimits *acct)
 {
-	AccountLimits *slot = risk_account_from_id(engine, acct->account_id);
+	AccountLimits *slot = risk_account_from_id(terminal, acct->account_id);
 	if (slot == nullptr)
 	{
-		slot = push_array(engine->arena, AccountLimits, 1);
-		hash_table_push_u64_raw(engine->arena, engine->account_from_id, (u64)acct->account_id, slot);
+		slot = push_array(terminal->arena, AccountLimits, 1);
+		hash_table_push_u64_raw(terminal->arena, terminal->account_from_id, (u64)acct->account_id, slot);
 	}
 
 	*slot = *acct;
 }
 
-internal void risk_on_market_tick(RiskEngine *engine, InstrumentId id, Price last_price)
+internal void risk_on_market_tick(RaiderRiskTerminal *terminal, InstrumentId id, Price last_price)
 {
-	InstrumentState *inst = risk_instrument_from_id(engine, id);
+	InstrumentState *inst = risk_instrument_from_id(terminal, id);
 	if (inst != nullptr && last_price > 0)
 	{
 		inst->last_trade_price = last_price;
@@ -401,9 +393,9 @@ internal void risk_on_market_tick(RiskEngine *engine, InstrumentId id, Price las
 }
 
 //- gab : simulated execution callback :: lets us test partial fills before modify/cancel
-internal void risk_on_fill(RiskEngine *engine, OrderId order_id, Quantity fill_qty)
+internal void risk_on_fill(RaiderRiskTerminal *terminal, OrderId order_id, Quantity fill_qty)
 {
-	TrackedOrder *order = risk_order_from_id(engine, order_id);
+	TrackedOrder *order = risk_order_from_id(terminal, order_id);
 	if (order != nullptr && tracked_order_is_working(order))
 	{
 		order->filled_qty += fill_qty;
@@ -420,11 +412,11 @@ internal void risk_on_fill(RiskEngine *engine, OrderId order_id, Quantity fill_q
 }
 
 //- gab : shared economics checks for new + modify :: notional is checked on leaves_qty
-internal RejectReason risk_check_order_economics(RiskEngine *engine, AccountId account_id, InstrumentId instrument_id, OrderType type, Price price, Quantity total_qty, Quantity leaves_qty)
+internal RejectReason risk_check_order_economics(RaiderRiskTerminal *terminal, AccountId account_id, InstrumentId instrument_id, OrderType type, Price price, Quantity total_qty, Quantity leaves_qty)
 {
 	RejectReason      reason = RejectReason_None;
-	InstrumentState  *inst   = risk_instrument_from_id(engine, instrument_id);
-	AccountLimits    *acct   = risk_account_from_id(engine, account_id);
+	InstrumentState  *inst   = risk_instrument_from_id(terminal, instrument_id);
+	AccountLimits    *acct   = risk_account_from_id(terminal, account_id);
 	Price             effective_price = 0;
 	Notional          leaves_notional = 0;
 
@@ -450,21 +442,21 @@ internal RejectReason risk_check_order_economics(RiskEngine *engine, AccountId a
 }
 
 //- gab : 1. validate + register a new order
-internal RiskDecision risk_validate_new(RiskEngine *engine, Order *order)
+internal RiskDecision risk_validate_new(RaiderRiskTerminal *terminal, Order *order)
 {
 	RejectReason reason = RejectReason_None;
-	if (risk_order_from_id(engine, order->order_id) != nullptr)
+	if (risk_order_from_id(terminal, order->order_id) != nullptr)
 	{
 		reason = RejectReason_DuplicateOrderId;
 	}
 	else
 	{
-		reason = risk_check_order_economics(engine, order->account_id, order->instrument_id, order->type, order->price, order->quantity, order->quantity);
+		reason = risk_check_order_economics(terminal, order->account_id, order->instrument_id, order->type, order->price, order->quantity, order->quantity);
 	}
 
 	if (reason == RejectReason_None)
 	{
-		TrackedOrder *tracked  = push_array(engine->arena, TrackedOrder, 1);
+		TrackedOrder *tracked  = push_array(terminal->arena, TrackedOrder, 1);
 		tracked->order_id      = order->order_id;
 		tracked->price         = order->price;
 		tracked->total_qty     = order->quantity;
@@ -473,17 +465,17 @@ internal RiskDecision risk_validate_new(RiskEngine *engine, Order *order)
 		tracked->side          = order->side;
 		tracked->type          = order->type;
 		tracked->status        = OrderStatus_Open;
-		hash_table_push_u64_raw(engine->arena, engine->order_from_id, order->order_id, tracked);
+		hash_table_push_u64_raw(terminal->arena, terminal->order_from_id, order->order_id, tracked);
 	}
 
 	return risk_decision(order->order_id, reason);
 }
 
 //- gab : 2. validate + apply a modify (replace)
-internal RiskDecision risk_validate_modify(RiskEngine *engine, ModifyOrderRequest *req)
+internal RiskDecision risk_validate_modify(RaiderRiskTerminal *terminal, ModifyOrderRequest *req)
 {
 	RejectReason  reason   = RejectReason_None;
-	TrackedOrder *existing = risk_order_from_id(engine, req->order_id);
+	TrackedOrder *existing = risk_order_from_id(terminal, req->order_id);
 
 	if (existing == nullptr)                          { reason = RejectReason_UnknownOrder; }
 	else if (!tracked_order_is_working(existing))     { reason = RejectReason_OrderNotActive; }
@@ -492,7 +484,7 @@ internal RiskDecision risk_validate_modify(RiskEngine *engine, ModifyOrderReques
 	else
 	{
 		Quantity new_leaves_qty = req->new_quantity - existing->filled_qty;
-		reason = risk_check_order_economics(engine, existing->account_id, existing->instrument_id, existing->type, req->new_price, req->new_quantity, new_leaves_qty);
+		reason = risk_check_order_economics(terminal, existing->account_id, existing->instrument_id, existing->type, req->new_price, req->new_quantity, new_leaves_qty);
 	}
 
 	if (reason == RejectReason_None)
@@ -505,10 +497,10 @@ internal RiskDecision risk_validate_modify(RiskEngine *engine, ModifyOrderReques
 }
 
 //- gab : 3. validate + apply a cancel :: risk-reducing, so no halt/collar checks
-internal RiskDecision risk_validate_cancel(RiskEngine *engine, CancelOrderRequest *req)
+internal RiskDecision risk_validate_cancel(RaiderRiskTerminal *terminal, CancelOrderRequest *req)
 {
 	RejectReason  reason   = RejectReason_None;
-	TrackedOrder *existing = risk_order_from_id(engine, req->order_id);
+	TrackedOrder *existing = risk_order_from_id(terminal, req->order_id);
 
 	if (existing == nullptr)                          { reason = RejectReason_UnknownOrder; }
 	else if (!tracked_order_is_working(existing))     { reason = RejectReason_OrderNotActive; }
@@ -533,44 +525,44 @@ internal void print_decision(char *label, RiskDecision decision)
 
 void entry_point(CmdLine *cmdline)
 {
-	RiskEngine *engine = risk_engine_alloc();
+	RaiderRiskTerminal *terminal = raider_risk_terminal_alloc();
 
 	//- gab : instrument 101 :: tick size 0.0500 (500 units)
 	InstrumentState inst = {};
 	inst.instrument_id      = 101;
+	inst.tick_size          = 500;
 	inst.last_trade_price   = 150 * PriceScale;
 	inst.reference_price    = 150 * PriceScale;
-	inst.tick_size          = 500;
 	inst.max_order_qty      = 1000;
 	inst.max_order_notional = 100000 * PriceScale;
 	inst.collar_bps         = 500;
-	risk_upsert_instrument(engine, &inst);
+	risk_upsert_instrument(terminal, &inst);
 
 	AccountLimits acct = {};
 	acct.account_id                = 1;
 	acct.max_single_order_notional = 50000 * PriceScale;
-	risk_upsert_account(engine, &acct);
+	risk_upsert_account(terminal, &acct);
 
 	//- gab : 1. bad tick size: 150.02 is not a multiple of 0.05 -> INVALID_TICK_SIZE
 	Order bad_tick = {};
+	bad_tick.instrument_id = 101;
+	bad_tick.account_id    = 1;
 	bad_tick.order_id      = 1001;
-	bad_tick.timestamp_ns  = 1;
 	bad_tick.price         = 150 * PriceScale + 200;
 	bad_tick.quantity      = 100;
-	bad_tick.account_id    = 1;
-	bad_tick.instrument_id = 101;
+	bad_tick.timestamp_ns  = 1;
 	bad_tick.side          = Side_Buy;
 	bad_tick.type          = OrderType_Limit;
-	print_decision((char *)"1. Bad tick:   ", risk_validate_new(engine, &bad_tick));
+	print_decision((char *)"1. Bad tick:   ", risk_validate_new(terminal, &bad_tick));
 
 	//- gab : 2. valid order: 150.05, qty 100 -> ACCEPTED
 	Order good_order = bad_tick;
 	good_order.order_id = 1002;
 	good_order.price    = 150 * PriceScale + 500;
-	print_decision((char *)"2. Valid new:  ", risk_validate_new(engine, &good_order));
+	print_decision((char *)"2. Valid new:  ", risk_validate_new(terminal, &good_order));
 
 	//- gab : simulate a partial fill of 60
-	risk_on_fill(engine, 1002, 60);
+	risk_on_fill(terminal, 1002, 60);
 
 	//- gab : 3. invalid modify: total qty 50 is below the 60 already filled -> INVALID_MODIFY_QTY
 	ModifyOrderRequest bad_mod = {};
@@ -579,7 +571,7 @@ void entry_point(CmdLine *cmdline)
 	bad_mod.new_price    = 150 * PriceScale + 500;
 	bad_mod.new_quantity = 50;
 	bad_mod.account_id   = 1;
-	print_decision((char *)"3. Bad modify: ", risk_validate_modify(engine, &bad_mod));
+	print_decision((char *)"3. Bad modify: ", risk_validate_modify(terminal, &bad_mod));
 
 	//- gab : 4. valid modify: price 151.00, total qty 120 -> ACCEPTED
 	ModifyOrderRequest good_mod = {};
@@ -588,17 +580,17 @@ void entry_point(CmdLine *cmdline)
 	good_mod.new_price    = 151 * PriceScale;
 	good_mod.new_quantity = 120;
 	good_mod.account_id   = 1;
-	print_decision((char *)"4. Good mod:   ", risk_validate_modify(engine, &good_mod));
+	print_decision((char *)"4. Good mod:   ", risk_validate_modify(terminal, &good_mod));
 
 	//- gab : 5. cancel the remaining 60 -> ACCEPTED
 	CancelOrderRequest cancel_req = {};
 	cancel_req.order_id     = 1002;
 	cancel_req.timestamp_ns = 4;
 	cancel_req.account_id   = 1;
-	print_decision((char *)"5. Cancel:     ", risk_validate_cancel(engine, &cancel_req));
+	print_decision((char *)"5. Cancel:     ", risk_validate_cancel(terminal, &cancel_req));
 
 	//- gab : 6. cancel again on an already-canceled order -> ORDER_NOT_ACTIVE
-	print_decision((char *)"6. Re-cancel:  ", risk_validate_cancel(engine, &cancel_req));
+	print_decision((char *)"6. Re-cancel:  ", risk_validate_cancel(terminal, &cancel_req));
 
-	risk_engine_release(engine);
+	raider_risk_terminal_release(terminal);
 }

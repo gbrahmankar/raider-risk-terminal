@@ -1,0 +1,6 @@
+# MSVC / C++ build artifacts
+*.exe
+*.exe.manifest
+*.ilk
+*.obj
+*.pdb
