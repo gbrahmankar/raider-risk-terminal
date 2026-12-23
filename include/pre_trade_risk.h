@@ -2,8 +2,6 @@
 #define RAIDER_PRE_TRADE_RISK_H
 
 #include "core.h"
-#include "../base/include/arena.h"
-#include "../base/include/hash_table.h"
 #include "../base/include/string.h"
 
 ////////////////////////////////
@@ -77,14 +75,6 @@ struct RiskDecision
 	RejectReason reason;
 };
 
-struct RaiderRiskTerminal
-{
-	Arena     *arena;
-	HashTable *instrument_from_id;
-	HashTable *account_from_id;
-	HashTable *order_from_id;
-};
-
 ////////////////////////////////
 //~ gab : helpers
 
@@ -97,23 +87,8 @@ Price        benchmark_price_from_instrument(InstrumentState *inst);
 bool         price_passes_collar(Price order_price, InstrumentState *inst);
 
 ////////////////////////////////
-//~ gab : terminal
+//~ gab : order economics
 
-RaiderRiskTerminal* raider_risk_terminal_alloc(void);
-void                raider_risk_terminal_release(RaiderRiskTerminal *terminal);
-
-InstrumentState* risk_instrument_from_id(RaiderRiskTerminal *terminal, InstrumentId id);
-AccountLimits*   risk_account_from_id(RaiderRiskTerminal *terminal, AccountId id);
-TrackedOrder*    risk_order_from_id(RaiderRiskTerminal *terminal, OrderId id);
-
-void risk_upsert_instrument(RaiderRiskTerminal *terminal, InstrumentState *inst);
-void risk_upsert_account(RaiderRiskTerminal *terminal, AccountLimits *acct);
-void risk_on_market_tick(RaiderRiskTerminal *terminal, InstrumentId id, Price last_price);
-void risk_on_fill(RaiderRiskTerminal *terminal, OrderId order_id, Quantity fill_qty);
-
-RejectReason risk_check_order_economics(RaiderRiskTerminal *terminal, AccountId account_id, InstrumentId instrument_id, OrderType type, Price price, Quantity total_qty, Quantity leaves_qty);
-RiskDecision risk_validate_new(RaiderRiskTerminal *terminal, Order *order);
-RiskDecision risk_validate_modify(RaiderRiskTerminal *terminal, ModifyOrderRequest *req);
-RiskDecision risk_validate_cancel(RaiderRiskTerminal *terminal, CancelOrderRequest *req);
+RejectReason risk_check_order_economics(InstrumentState *inst, AccountLimits *acct, OrderType type, Price price, Quantity total_qty, Quantity leaves_qty);
 
 #endif // RAIDER_PRE_TRADE_RISK_H

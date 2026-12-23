@@ -1,0 +1,199 @@
+#include "../base/include/arena.h"
+#include "../base/include/hash_table.h"
+#include "../include/core.h"
+#include "../include/pre_trade_risk.h"
+#include "../include/raider_risk_terminal.h"
+
+////////////////////////////////
+//~ gab : terminal
+
+RaiderRiskTerminal* raider_risk_terminal_alloc(void)
+{
+	ArenaParams params = {};
+	params.name = (char *)"raider_risk_terminal_arena";
+	Arena *arena = arena_alloc(&params);
+
+	RaiderRiskTerminal *terminal = push_array(arena, RaiderRiskTerminal, 1);
+	terminal->arena              = arena;
+	terminal->instrument_from_id = hash_table_init(arena, 256);
+	terminal->account_from_id    = hash_table_init(arena, 256);
+	terminal->order_from_id      = hash_table_init(arena, 4096);
+
+	return terminal;
+}
+
+void raider_risk_terminal_release(RaiderRiskTerminal *terminal)
+{
+	arena_release(terminal->arena);
+}
+
+////////////////////////////////
+//~ gab : state lookups + updates
+
+InstrumentState* raider_risk_terminal_instrument_from_id(RaiderRiskTerminal *terminal, InstrumentId id)
+{
+	return (InstrumentState *)hash_table_search_u64_raw(terminal->instrument_from_id, (u64)id);
+}
+
+AccountLimits* raider_risk_terminal_account_from_id(RaiderRiskTerminal *terminal, AccountId id)
+{
+	return (AccountLimits *)hash_table_search_u64_raw(terminal->account_from_id, (u64)id);
+}
+
+TrackedOrder* raider_risk_terminal_order_from_id(RaiderRiskTerminal *terminal, OrderId id)
+{
+	return (TrackedOrder *)hash_table_search_u64_raw(terminal->order_from_id, id);
+}
+
+void raider_risk_terminal_upsert_instrument(RaiderRiskTerminal *terminal, InstrumentState *inst)
+{
+	InstrumentState *slot = raider_risk_terminal_instrument_from_id(terminal, inst->instrument_id);
+	if (slot == nullptr)
+	{
+		slot = push_array(terminal->arena, InstrumentState, 1);
+		hash_table_push_u64_raw(terminal->arena, terminal->instrument_from_id, (u64)inst->instrument_id, slot);
+	}
+
+	*slot = *inst;
+}
+
+void raider_risk_terminal_upsert_account(RaiderRiskTerminal *terminal, AccountLimits *acct)
+{
+	AccountLimits *slot = raider_risk_terminal_account_from_id(terminal, acct->account_id);
+	if (slot == nullptr)
+	{
+		slot = push_array(terminal->arena, AccountLimits, 1);
+		hash_table_push_u64_raw(terminal->arena, terminal->account_from_id, (u64)acct->account_id, slot);
+	}
+
+	*slot = *acct;
+}
+
+void raider_risk_terminal_on_market_tick(RaiderRiskTerminal *terminal, InstrumentId id, Price last_price)
+{
+	InstrumentState *inst = raider_risk_terminal_instrument_from_id(terminal, id);
+	if (inst != nullptr && last_price > 0)
+	{
+		inst->last_trade_price = last_price;
+	}
+}
+
+//- gab : simulated execution callback :: lets us test partial fills before modify/cancel
+void raider_risk_terminal_on_fill(RaiderRiskTerminal *terminal, OrderId order_id, Quantity fill_qty)
+{
+	TrackedOrder *order = raider_risk_terminal_order_from_id(terminal, order_id);
+	if (order != nullptr && tracked_order_is_working(order))
+	{
+		order->filled_qty += fill_qty;
+		if (order->filled_qty >= order->total_qty)
+		{
+			order->filled_qty = order->total_qty;
+			order->status     = OrderStatus_Filled;
+		}
+		else
+		{
+			order->status = OrderStatus_PartiallyFilled;
+		}
+	}
+}
+
+////////////////////////////////
+//~ gab : order flow
+
+//- gab : 1. validate + register a new order
+RiskDecision raider_risk_terminal_validate_new(RaiderRiskTerminal *terminal, Order *order)
+{
+	RejectReason reason = RejectReason_None;
+	if (raider_risk_terminal_order_from_id(terminal, order->order_id) != nullptr)
+	{
+		reason = RejectReason_DuplicateOrderId;
+	}
+	else
+	{
+		InstrumentState *inst = raider_risk_terminal_instrument_from_id(terminal, order->instrument_id);
+		AccountLimits   *acct = raider_risk_terminal_account_from_id(terminal, order->account_id);
+		reason = risk_check_order_economics(inst, acct, order->type, order->price, order->quantity, order->quantity);
+	}
+
+	if (reason == RejectReason_None)
+	{
+		TrackedOrder *tracked  = push_array(terminal->arena, TrackedOrder, 1);
+		tracked->order_id      = order->order_id;
+		tracked->price         = order->price;
+		tracked->total_qty     = order->quantity;
+		tracked->account_id    = order->account_id;
+		tracked->instrument_id = order->instrument_id;
+		tracked->side          = order->side;
+		tracked->type          = order->type;
+		tracked->status        = OrderStatus_Open;
+		hash_table_push_u64_raw(terminal->arena, terminal->order_from_id, order->order_id, tracked);
+	}
+
+	return risk_decision(order->order_id, reason);
+}
+
+//- gab : 2. validate + apply a modify (replace)
+RiskDecision raider_risk_terminal_validate_modify(RaiderRiskTerminal *terminal, ModifyOrderRequest *req)
+{
+	RejectReason  reason   = RejectReason_None;
+	TrackedOrder *existing = raider_risk_terminal_order_from_id(terminal, req->order_id);
+
+	if (existing == nullptr)
+	{
+		reason = RejectReason_UnknownOrder;
+	}
+	else if (!tracked_order_is_working(existing))
+	{
+		reason = RejectReason_OrderNotActive;
+	}
+	else if (existing->account_id != req->account_id)
+	{
+		reason = RejectReason_AccountMismatch;
+	}
+	else if (req->new_quantity <= existing->filled_qty)
+	{
+		reason = RejectReason_InvalidModifyQty;
+	}
+	else
+	{
+		Quantity         new_leaves_qty = req->new_quantity - existing->filled_qty;
+		InstrumentState *inst           = raider_risk_terminal_instrument_from_id(terminal, existing->instrument_id);
+		AccountLimits   *acct           = raider_risk_terminal_account_from_id(terminal, existing->account_id);
+		reason = risk_check_order_economics(inst, acct, existing->type, req->new_price, req->new_quantity, new_leaves_qty);
+	}
+
+	if (reason == RejectReason_None)
+	{
+		existing->price     = req->new_price;
+		existing->total_qty = req->new_quantity;
+	}
+
+	return risk_decision(req->order_id, reason);
+}
+
+//- gab : 3. validate + apply a cancel :: risk-reducing, so no halt/collar checks
+RiskDecision raider_risk_terminal_validate_cancel(RaiderRiskTerminal *terminal, CancelOrderRequest *req)
+{
+	RejectReason  reason   = RejectReason_None;
+	TrackedOrder *existing = raider_risk_terminal_order_from_id(terminal, req->order_id);
+
+	if (existing == nullptr)
+	{
+		reason = RejectReason_UnknownOrder;
+	}
+	else if (!tracked_order_is_working(existing))
+	{
+		reason = RejectReason_OrderNotActive;
+	}
+	else if (existing->account_id != req->account_id)
+	{
+		reason = RejectReason_AccountMismatch;
+	}
+
+	if (reason == RejectReason_None)
+	{
+		existing->status = OrderStatus_Canceled;
+	}
+
+	return risk_decision(req->order_id, reason);
+}

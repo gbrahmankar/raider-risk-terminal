@@ -77,7 +77,7 @@ To help you tailor the architecture and code structure, let me know:
 
 #include "base/include/cmd_line.h"
 #include "base/include/string.h"
-#include "include/pre_trade_risk.h"
+#include "include/raider_risk_terminal.h"
 
 ////////////////////////////////
 //~ gab : entry point
@@ -101,12 +101,12 @@ void entry_point(CmdLine *cmdline)
 	inst.max_order_qty      = 1000;
 	inst.max_order_notional = 100000 * PriceScale;
 	inst.collar_bps         = 500;
-	risk_upsert_instrument(terminal, &inst);
+	raider_risk_terminal_upsert_instrument(terminal, &inst);
 
 	AccountLimits acct = {};
 	acct.account_id                = 1;
 	acct.max_single_order_notional = 50000 * PriceScale;
-	risk_upsert_account(terminal, &acct);
+	raider_risk_terminal_upsert_account(terminal, &acct);
 
 	//- gab : 1. bad tick size: 150.02 is not a multiple of 0.05 -> INVALID_TICK_SIZE
 	Order bad_tick = {};
@@ -118,16 +118,16 @@ void entry_point(CmdLine *cmdline)
 	bad_tick.timestamp_ns  = 1;
 	bad_tick.side          = Side_Buy;
 	bad_tick.type          = OrderType_Limit;
-	print_decision((char *)"1. Bad tick:   ", risk_validate_new(terminal, &bad_tick));
+	print_decision((char *)"1. Bad tick:   ", raider_risk_terminal_validate_new(terminal, &bad_tick));
 
 	//- gab : 2. valid order: 150.05, qty 100 -> ACCEPTED
 	Order good_order = bad_tick;
 	good_order.order_id = 1002;
 	good_order.price    = 150 * PriceScale + 500;
-	print_decision((char *)"2. Valid new:  ", risk_validate_new(terminal, &good_order));
+	print_decision((char *)"2. Valid new:  ", raider_risk_terminal_validate_new(terminal, &good_order));
 
 	//- gab : simulate a partial fill of 60
-	risk_on_fill(terminal, 1002, 60);
+	raider_risk_terminal_on_fill(terminal, 1002, 60);
 
 	//- gab : 3. invalid modify: total qty 50 is below the 60 already filled -> INVALID_MODIFY_QTY
 	ModifyOrderRequest bad_mod = {};
@@ -136,7 +136,7 @@ void entry_point(CmdLine *cmdline)
 	bad_mod.new_price    = 150 * PriceScale + 500;
 	bad_mod.new_quantity = 50;
 	bad_mod.account_id   = 1;
-	print_decision((char *)"3. Bad modify: ", risk_validate_modify(terminal, &bad_mod));
+	print_decision((char *)"3. Bad modify: ", raider_risk_terminal_validate_modify(terminal, &bad_mod));
 
 	//- gab : 4. valid modify: price 151.00, total qty 120 -> ACCEPTED
 	ModifyOrderRequest good_mod = {};
@@ -145,17 +145,17 @@ void entry_point(CmdLine *cmdline)
 	good_mod.new_price    = 151 * PriceScale;
 	good_mod.new_quantity = 120;
 	good_mod.account_id   = 1;
-	print_decision((char *)"4. Good mod:   ", risk_validate_modify(terminal, &good_mod));
+	print_decision((char *)"4. Good mod:   ", raider_risk_terminal_validate_modify(terminal, &good_mod));
 
 	//- gab : 5. cancel the remaining 60 -> ACCEPTED
 	CancelOrderRequest cancel_req = {};
 	cancel_req.order_id     = 1002;
 	cancel_req.timestamp_ns = 4;
 	cancel_req.account_id   = 1;
-	print_decision((char *)"5. Cancel:     ", risk_validate_cancel(terminal, &cancel_req));
+	print_decision((char *)"5. Cancel:     ", raider_risk_terminal_validate_cancel(terminal, &cancel_req));
 
 	//- gab : 6. cancel again on an already-canceled order -> ORDER_NOT_ACTIVE
-	print_decision((char *)"6. Re-cancel:  ", risk_validate_cancel(terminal, &cancel_req));
+	print_decision((char *)"6. Re-cancel:  ", raider_risk_terminal_validate_cancel(terminal, &cancel_req));
 
 	raider_risk_terminal_release(terminal);
 }
