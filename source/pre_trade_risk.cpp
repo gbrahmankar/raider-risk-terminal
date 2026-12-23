@@ -31,13 +31,13 @@ bool tracked_order_is_working(TrackedOrder *order)
 	return order->status == OrderStatus_Open || order->status == OrderStatus_PartiallyFilled;
 }
 
-RiskDecision risk_decision(OrderId order_id, RejectReason reason)
+RiskDecision pre_trade_risk_decision(OrderId order_id, RejectReason reason)
 {
 	RiskDecision result = { order_id, reason };
 	return result;
 }
 
-bool risk_decision_is_accepted(RiskDecision decision)
+bool pre_trade_risk_decision_is_accepted(RiskDecision decision)
 {
 	return decision.reason == RejectReason_None;
 }
@@ -75,7 +75,7 @@ bool price_passes_collar(Price order_price, InstrumentState *inst)
 //~ gab : order economics
 
 //- gab : shared checks for new + modify :: notional is checked on leaves_qty. inst / acct may be null (unknown ids)
-RejectReason risk_check_order_economics(InstrumentState *inst, AccountLimits *acct, OrderType type, Price price, Quantity total_qty, Quantity leaves_qty)
+RejectReason pre_trade_risk_check_order_economics(InstrumentState *inst, AccountLimits *acct, OrderType type, Price price, Quantity total_qty, Quantity leaves_qty)
 {
 	RejectReason reason          = RejectReason_None;
 	Price        effective_price = 0;

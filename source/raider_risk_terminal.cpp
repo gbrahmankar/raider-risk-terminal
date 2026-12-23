@@ -112,7 +112,7 @@ RiskDecision raider_risk_terminal_validate_new(RaiderRiskTerminal *terminal, Ord
 	{
 		InstrumentState *inst = raider_risk_terminal_instrument_from_id(terminal, order->instrument_id);
 		AccountLimits   *acct = raider_risk_terminal_account_from_id(terminal, order->account_id);
-		reason = risk_check_order_economics(inst, acct, order->type, order->price, order->quantity, order->quantity);
+		reason = pre_trade_risk_check_order_economics(inst, acct, order->type, order->price, order->quantity, order->quantity);
 	}
 
 	if (reason == RejectReason_None)
@@ -129,7 +129,7 @@ RiskDecision raider_risk_terminal_validate_new(RaiderRiskTerminal *terminal, Ord
 		hash_table_push_u64_raw(terminal->arena, terminal->order_from_id, order->order_id, tracked);
 	}
 
-	return risk_decision(order->order_id, reason);
+	return pre_trade_risk_decision(order->order_id, reason);
 }
 
 //- gab : 2. validate + apply a modify (replace)
@@ -159,7 +159,7 @@ RiskDecision raider_risk_terminal_validate_modify(RaiderRiskTerminal *terminal, 
 		Quantity         new_leaves_qty = req->new_quantity - existing->filled_qty;
 		InstrumentState *inst           = raider_risk_terminal_instrument_from_id(terminal, existing->instrument_id);
 		AccountLimits   *acct           = raider_risk_terminal_account_from_id(terminal, existing->account_id);
-		reason = risk_check_order_economics(inst, acct, existing->type, req->new_price, req->new_quantity, new_leaves_qty);
+		reason = pre_trade_risk_check_order_economics(inst, acct, existing->type, req->new_price, req->new_quantity, new_leaves_qty);
 	}
 
 	if (reason == RejectReason_None)
@@ -168,7 +168,7 @@ RiskDecision raider_risk_terminal_validate_modify(RaiderRiskTerminal *terminal, 
 		existing->total_qty = req->new_quantity;
 	}
 
-	return risk_decision(req->order_id, reason);
+	return pre_trade_risk_decision(req->order_id, reason);
 }
 
 //- gab : 3. validate + apply a cancel :: risk-reducing, so no halt/collar checks
@@ -195,5 +195,5 @@ RiskDecision raider_risk_terminal_validate_cancel(RaiderRiskTerminal *terminal, 
 		existing->status = OrderStatus_Canceled;
 	}
 
-	return risk_decision(req->order_id, reason);
+	return pre_trade_risk_decision(req->order_id, reason);
 }
