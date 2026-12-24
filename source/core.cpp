@@ -3,7 +3,11 @@
 ////////////////////////////////
 //~ gab : fixed-point math
 
-//- gab : price * qty without 128-bit ints :: false on i64 overflow
+//- gab : is price * qty in i64 range ?
+//  a neat small trick found online. love it ! :D
+//  i don't need to go in the 128-bit range. min and max i64 suffices.
+//	price and qty can both be negative.
+
 bool notional_from_price_qty(Price price, Quantity qty, Notional *notional_out)
 {
 	bool overflow = 0;
