@@ -30,6 +30,101 @@ void raider_risk_terminal_release(RaiderRiskTerminal *terminal)
 ////////////////////////////////
 //~ gab : state lookups + updates
 
+InstrumentState* raider_risk_terminal_parse_instruments(RaiderRiskTerminal *terminal, String8 path)
+{
+	String8 instrument_blob = data_from_file_path(terminal->arena, path);
+
+	u8 splits[] = { '\n' };
+	String8List instrument_list = str8_split(terminal->arena, instrument_blob,
+		splits, ArrayCount(splits), (StringSplitFlags)0);
+
+	for (String8Node *instrument_node = instrument_list.first; instrument_node; instrument_node = instrument_node->next)
+	{
+		String8 instrument_string = str8_skip_chop_whitespace(instrument_node->string);
+		if ((char)instrument_string.data[0] == '#')
+		{
+			continue;
+		}
+
+		u8 splits[] = { ',' };
+		String8List instrument_field_list = str8_split(terminal->arena, instrument_string,
+			splits, ArrayCount(splits), (StringSplitFlags)0);
+		String8Array instrument_field_array = str8_array_from_list(terminal->arena, &instrument_field_list);
+
+		InstrumentState inst = {};
+		for (u8 i = 0; i < instrument_field_array.count; i++)
+		{
+			String8 instrument_field = str8_skip_chop_whitespace(instrument_field_array.v[i]);
+			switch (i)
+			{
+				case 0 :
+				{
+					// 0 instrument_id,
+					inst.instrument_id = u32_from_str8(instrument_field, 10);
+					break;
+				}
+				case 1 :
+				{
+					// 1 last_trade_price,
+					inst.last_trade_price = i64_from_str8(instrument_field, 10);
+					break;
+				}
+				case 2 :
+				{
+					// 2 reference_price,
+					inst.reference_price = i64_from_str8(instrument_field, 10);
+					break;
+				}
+				case 3 :
+				{
+					// 3 tick_size,
+					inst.tick_size = i64_from_str8(instrument_field, 10);
+					break;
+				}
+				case 4 :
+				{
+					// 4 max_order_qty,
+					inst.max_order_qty = i64_from_str8(instrument_field, 10);
+					break;
+				}
+				case 5 :
+				{
+					// 5 max_order_notional,
+					inst.max_order_notional = i64_from_str8(instrument_field, 10);
+					break;
+				}
+				case 6 :
+				{
+					// 6 collar_bps,
+					inst.collar_bps = i64_from_str8(instrument_field, 10);
+					break;
+				}
+				case 7 :
+				{
+					// 7 is_halted
+					if (str8_match_lit("0", instrument_field, (StringMatchFlags)0))
+					{
+						inst.is_halted = false;
+					}
+					else
+					{
+						inst.is_halted = true;
+					}
+					break;
+				}
+				default :
+				{
+					// assert;
+				}
+			}
+		}
+
+		raider_risk_terminal_upsert_instrument(terminal, &inst);
+	}
+
+	return nullptr;
+}
+
 InstrumentState* raider_risk_terminal_instrument_from_id(RaiderRiskTerminal *terminal, InstrumentId id)
 {
 	return (InstrumentState *)hash_table_search_u64_raw(terminal->instrument_from_id, (u64)id);

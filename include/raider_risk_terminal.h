@@ -23,6 +23,7 @@ void                raider_risk_terminal_release(RaiderRiskTerminal *terminal);
 ////////////////////////////////
 //~ gab : state lookups + updates
 
+InstrumentState* raider_risk_terminal_parse_instruments(RaiderRiskTerminal *terminal, String8 path);
 InstrumentState* raider_risk_terminal_instrument_from_id(RaiderRiskTerminal *terminal, InstrumentId id);
 AccountLimits*   raider_risk_terminal_account_from_id(RaiderRiskTerminal *terminal, AccountId id);
 TrackedOrder*    raider_risk_terminal_order_from_id(RaiderRiskTerminal *terminal, OrderId id);

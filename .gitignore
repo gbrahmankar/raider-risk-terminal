@@ -4,6 +4,7 @@
 *.ilk
 *.obj
 *.pdb
+*.rdi
 
 # build.bat output (exe, pdb, obj, generated unity.cpp)
 build/

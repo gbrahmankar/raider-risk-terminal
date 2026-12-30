@@ -76,7 +76,9 @@ To help you tailor the architecture and code structure, let me know:
 #include <stdio.h>
 
 #include "base/include/cmd_line.h"
+#include "base/include/file.h"
 #include "base/include/string.h"
+
 #include "include/raider_risk_terminal.h"
 
 ////////////////////////////////
@@ -92,6 +94,10 @@ void entry_point(CmdLine *cmdline)
 {
 	RaiderRiskTerminal *terminal = raider_risk_terminal_alloc();
 
+	String8 path = str8_lit("C:\\Users\\gaura\\projects\\raider-risk-terminal\\financial_instruments.csv");
+	InstrumentState* instruments = raider_risk_terminal_parse_instruments(terminal, path);
+
+	/*
 	//- gab : instrument 101 :: tick size 0.0500 (500 units)
 	InstrumentState inst = {};
 	inst.instrument_id      = 101;
@@ -156,6 +162,7 @@ void entry_point(CmdLine *cmdline)
 
 	//- gab : 6. cancel again on an already-canceled order -> ORDER_NOT_ACTIVE
 	print_decision((char *)"6. Re-cancel:  ", raider_risk_terminal_validate_cancel(terminal, &cancel_req));
+	*/
 
 	raider_risk_terminal_release(terminal);
-}
+}
