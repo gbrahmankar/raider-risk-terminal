@@ -1,5 +1,6 @@
 #include "../base/include/arena.h"
 #include "../base/include/hash_table.h"
+
 #include "../include/core.h"
 #include "../include/pre_trade_risk.h"
 #include "../include/raider_risk_terminal.h"
@@ -30,7 +31,7 @@ void raider_risk_terminal_release(RaiderRiskTerminal *terminal)
 ////////////////////////////////
 //~ gab : state lookups + updates
 
-InstrumentState* raider_risk_terminal_parse_instruments(RaiderRiskTerminal *terminal, String8 path)
+void raider_risk_terminal_parse_instruments(RaiderRiskTerminal *terminal, String8 path)
 {
 	String8 instrument_blob = data_from_file_path(terminal->arena, path);
 
@@ -96,7 +97,7 @@ InstrumentState* raider_risk_terminal_parse_instruments(RaiderRiskTerminal *term
 				case 6 :
 				{
 					// 6 collar_bps,
-					inst.collar_bps = i64_from_str8(instrument_field, 10);
+					inst.collar_bps = u32_from_str8(instrument_field, 10);
 					break;
 				}
 				case 7 :
@@ -121,8 +122,43 @@ InstrumentState* raider_risk_terminal_parse_instruments(RaiderRiskTerminal *term
 
 		raider_risk_terminal_upsert_instrument(terminal, &inst);
 	}
+}
 
-	return nullptr;
+void raider_risk_terminal_parse_messages(RaiderRiskTerminal *terminal, String8 path)
+{
+	String8 message_blob = data_from_file_path(terminal->arena, path);
+
+	u8 splits[] = { '\n' };
+	String8List message_list = str8_split(terminal->arena, message_blob,
+		splits, ArrayCount(splits), (StringSplitFlags)0);
+
+	for (String8Node *message_node = message_list.first; message_node; message_node = message_node->next)
+	{
+		String8 message_string = str8_skip_chop_whitespace(message_node->string);
+		if ((char)message_string.data[0] == '#')
+		{
+			continue;
+		}
+
+		u8 splits[] = { ',' };
+		String8List message_field_list = str8_split(terminal->arena, message_string,
+			splits, ArrayCount(splits), (StringSplitFlags)0);
+		String8Array message_field_array = str8_array_from_list(terminal->arena, &message_field_list);
+
+		u64 message_timestamp_ns = u64_from_str8(str8_skip_chop_whitespace(message_field_array.v[0]), 10);
+
+		String8 message_type = str8_skip_chop_whitespace(message_field_array.v[1]);
+		if (str8_match_lit("ORDER", message_type, (StringMatchFlags)0))
+		{
+			// # ORDER: ts_ns,ORDER,order_id,acct_id,inst_id,side,qty,limit_price_scaled
+			printf("ORDER MESSAGE\n");
+		}
+		else if (str8_match_lit("TICK", message_type, (StringMatchFlags)0))
+		{
+			// # TICK:  ts_ns,TICK,inst_id,bid_scaled,ask_scaled,last_scaled
+			printf("TICK MESSAGE\n");
+		}
+	}
 }
 
 InstrumentState* raider_risk_terminal_instrument_from_id(RaiderRiskTerminal *terminal, InstrumentId id)

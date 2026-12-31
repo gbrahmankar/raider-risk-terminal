@@ -2,6 +2,7 @@
 #define RAIDER_PRE_TRADE_RISK_H
 
 #include "core.h"
+
 #include "../base/include/string.h"
 
 ////////////////////////////////

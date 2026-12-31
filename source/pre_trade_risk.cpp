@@ -1,4 +1,5 @@
 #include "../base/include/string.h"
+
 #include "../include/core.h"
 #include "../include/pre_trade_risk.h"
 

@@ -94,8 +94,11 @@ void entry_point(CmdLine *cmdline)
 {
 	RaiderRiskTerminal *terminal = raider_risk_terminal_alloc();
 
-	String8 path = str8_lit("C:\\Users\\gaura\\projects\\raider-risk-terminal\\financial_instruments.csv");
-	InstrumentState* instruments = raider_risk_terminal_parse_instruments(terminal, path);
+	String8 instruments_path = str8_lit("C:\\Users\\gaura\\projects\\raider-risk-terminal\\financial_instruments.csv");
+	raider_risk_terminal_parse_instruments(terminal, instruments_path);
+
+	String8 messages_path = str8_lit("C:\\Users\\gaura\\projects\\raider-risk-terminal\\financial_notifications.csv");
+	raider_risk_terminal_parse_messages(terminal, messages_path);
 
 	/*
 	//- gab : instrument 101 :: tick size 0.0500 (500 units)

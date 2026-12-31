@@ -3,6 +3,7 @@
 
 #include "core.h"
 #include "pre_trade_risk.h"
+
 #include "../base/include/arena.h"
 #include "../base/include/hash_table.h"
 
@@ -23,7 +24,9 @@ void                raider_risk_terminal_release(RaiderRiskTerminal *terminal);
 ////////////////////////////////
 //~ gab : state lookups + updates
 
-InstrumentState* raider_risk_terminal_parse_instruments(RaiderRiskTerminal *terminal, String8 path);
+void raider_risk_terminal_parse_instruments(RaiderRiskTerminal *terminal, String8 path);
+void raider_risk_terminal_parse_messages(RaiderRiskTerminal *terminal, String8 path);
+
 InstrumentState* raider_risk_terminal_instrument_from_id(RaiderRiskTerminal *terminal, InstrumentId id);
 AccountLimits*   raider_risk_terminal_account_from_id(RaiderRiskTerminal *terminal, AccountId id);
 TrackedOrder*    raider_risk_terminal_order_from_id(RaiderRiskTerminal *terminal, OrderId id);
