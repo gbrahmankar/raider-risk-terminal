@@ -150,12 +150,33 @@ void raider_risk_terminal_parse_messages(RaiderRiskTerminal *terminal, String8 p
 		String8 message_type = str8_skip_chop_whitespace(message_field_array.v[1]);
 		if (str8_match_lit("ORDER", message_type, (StringMatchFlags)0))
 		{
-			// # ORDER: ts_ns,ORDER,order_id,acct_id,inst_id,side,qty,limit_price_scaled
+			Order order_info;
+			order_info.timestamp_ns = message_timestamp_ns;
+			order_info.order_id = u64_from_str8(str8_skip_chop_whitespace(message_field_array.v[2]), 10);
+			order_info.account_id = u32_from_str8(str8_skip_chop_whitespace(message_field_array.v[3]), 10);
+			order_info.instrument_id = u32_from_str8(str8_skip_chop_whitespace(message_field_array.v[4]), 10);
+			order_info.quantity = i64_from_str8(str8_skip_chop_whitespace(message_field_array.v[6]), 10);
+			order_info.price = i64_from_str8(str8_skip_chop_whitespace(message_field_array.v[7]), 10);
+
+			if (str8_match_lit("BUY", str8_skip_chop_whitespace(message_field_array.v[5]), (StringMatchFlags)0))
+			{
+				order_info.side = Side_Buy;
+			}
+			else
+			{
+				order_info.side = Side_Sell;
+			}
+
 			printf("ORDER MESSAGE\n");
 		}
 		else if (str8_match_lit("TICK", message_type, (StringMatchFlags)0))
 		{
-			// # TICK:  ts_ns,TICK,inst_id,bid_scaled,ask_scaled,last_scaled
+			Tick tick_info;
+			tick_info.timestamp_ns = message_timestamp_ns;
+			tick_info.instrument_id = u32_from_str8(str8_skip_chop_whitespace(message_field_array.v[2]), 10);
+			tick_info.bid_scaled = i64_from_str8(str8_skip_chop_whitespace(message_field_array.v[3]), 10);
+			tick_info.ask_scaled = i64_from_str8(str8_skip_chop_whitespace(message_field_array.v[4]), 10);
+			tick_info.last_scaled = i64_from_str8(str8_skip_chop_whitespace(message_field_array.v[5]), 10);
 			printf("TICK MESSAGE\n");
 		}
 	}

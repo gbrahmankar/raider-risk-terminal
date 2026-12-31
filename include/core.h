@@ -42,6 +42,15 @@ enum OrderStatus : u8
 ////////////////////////////////
 //~ gab : messages :: zero is initialization
 
+struct Tick
+{
+	TimestampNs  timestamp_ns;
+	InstrumentId instrument_id;
+	Price bid_scaled;
+	Price ask_scaled;
+	Price last_scaled;
+};
+
 struct Order
 {
 	OrderId      order_id;
