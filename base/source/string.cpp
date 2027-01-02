@@ -411,7 +411,7 @@ String8 push_str8_copy(Arena* arena, String8 s)
 	return str;
 }
 
-String8 push_str8fv(Arena* arena, char* fmt, va_list args)
+String8 push_str8fv(Arena* arena, const char* fmt, va_list args)
 {
 	va_list args2;
 	va_copy(args2, args);
@@ -424,7 +424,7 @@ String8 push_str8fv(Arena* arena, char* fmt, va_list args)
 	return(result);
 }
 
-String8 push_str8f(Arena* arena, char *fmt, ...)
+String8 push_str8f(Arena* arena, const char *fmt, ...)
 {
 	va_list args;
 	va_start(args, fmt);

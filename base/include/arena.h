@@ -20,7 +20,7 @@ global u64 arena_default_commit_size  = KB(64);
 
 struct ArenaParams
 {
-    char *name;
+    const char *name;
 
     u64 reserve_size = arena_default_reserve_size;
     u64 commit_size = arena_default_commit_size;
@@ -28,13 +28,13 @@ struct ArenaParams
 
     ArenaFlags flags = arena_default_flags;
 
-    char *allocation_site_file = __FILE__;
+    const char *allocation_site_file = __FILE__;
     int allocation_site_line = __LINE__;
 };
 
 struct Arena
 {
-    char *name;
+    const char *name;
 
     Arena *prev;    // previous arena in chain
     Arena *current; // current arena in chain
@@ -50,7 +50,7 @@ struct Arena
     u64 commit;
     u64 reserve;
 
-    char *allocation_site_file;
+    const char *allocation_site_file;
     int allocation_site_line;
 
 #if ARENA_FREE_LIST

@@ -4,6 +4,18 @@
 ////////////////////////////////
 //~ gab : os includes / libraries
 
+#define Rectangle    Win32Rectangle
+#define CloseWindow  Win32CloseWindow
+#define ShowCursor   Win32ShowCursor
+#define LoadImageA   Win32LoadImageA
+#define LoadImageW   Win32LoadImageW
+#define DrawTextA    Win32DrawTextA
+#define DrawTextW    Win32DrawTextW
+#define DrawTextExA  Win32DrawTextExA
+#define DrawTextExW  Win32DrawTextExW
+#define PlaySoundA   Win32PlaySoundA
+#define PlaySoundW   Win32PlaySoundW
+
 #include <winsock2.h>
 #include <mswsock.h>
 #include <windows.h>
@@ -12,6 +24,7 @@
 #include <tlhelp32.h>
 #include <Shlobj.h>
 #include <processthreadsapi.h>
+
 #pragma comment(lib, "user32")
 #pragma comment(lib, "winmm")
 #pragma comment(lib, "shell32")
@@ -21,6 +34,24 @@
 #pragma comment(lib, "comctl32")
 #pragma comment(lib, "ws2_32")
 #pragma comment(linker,"\"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"") // this is required for loading correct comctl32 dll file
+
+#undef Rectangle
+#undef CloseWindow
+#undef ShowCursor
+#undef LoadImage
+#undef LoadImageA
+#undef LoadImageW
+#undef DrawText
+#undef DrawTextA
+#undef DrawTextW
+#undef DrawTextEx
+#undef DrawTextExA
+#undef DrawTextExW
+#undef PlaySound
+#undef PlaySoundA
+#undef PlaySoundW
+#undef near
+#undef far
 
 ////////////////////////////////
 //~ gab : local includes

@@ -167,7 +167,7 @@ String8 str8_skip_chop_slashes(String8 string);
 
 String8 push_str8_cat(Arena* arena, String8 s1, String8 s2);
 String8 push_str8_copy(Arena* arena, String8 s);
-String8 push_str8fv(Arena* arena, char* fmt, va_list args);
+String8 push_str8fv(Arena* arena, const char* fmt, va_list args);
 String8 push_str8f(Arena* arena, char* fmt, ...);
 String8 push_cstr(Arena* arena, String8 str);
 
