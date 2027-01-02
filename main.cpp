@@ -128,7 +128,7 @@ void entry_point(CmdLine *cmdline)
 
     const int FONT_ID_BODY_16 = 0;
     Font fonts[1];
-    fonts[FONT_ID_BODY_16] = LoadFontEx("resources/Roboto-Regular.ttf", 48, 0, 400);
+    fonts[FONT_ID_BODY_16] = LoadFontEx("vendor/clay/raylib/Roboto-Regular.ttf", 48, 0, 400);
     SetTextureFilter(fonts[FONT_ID_BODY_16].texture, TEXTURE_FILTER_BILINEAR);
     Clay_SetMeasureTextFunction(Raylib_MeasureText, fonts);
 
